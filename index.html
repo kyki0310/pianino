@@ -1,0 +1,203 @@
+```html
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Magic Tiles - Pro Rhythm</title>
+    <style>
+        body {
+            background-color: #0a0a0a; margin: 0; display: flex;
+            flex-direction: column; align-items: center; font-family: sans-serif;
+            color: white; overflow: hidden; touch-action: manipulation; user-select: none;
+        }
+        #score { font-size: 8vh; margin: 10px; font-weight: bold; text-shadow: 0 0 10px #00ff88; }
+        
+        #menu-screen {
+            position: absolute; width: 90%; max-width: 350px; height: 80vh;
+            background: #111; border: 2px solid #333; z-index: 100;
+            top: 10vh; border-radius: 15px; display: flex; flex-direction: column; align-items: center;
+        }
+
+        .song-item {
+            background: #1a1a1a; margin: 10px; padding: 20px; width: 80%;
+            text-align: center; border-radius: 8px; cursor: pointer; border: 1px solid #333;
+            transition: 0.3s;
+        }
+        .song-item:hover { background: #333; border-color: #00ff88; }
+
+        #game-container {
+            position: relative; width: 100vw; max-width: 400px; height: 85vh;
+            background: #000; border: 2px solid #333; display: none; overflow: hidden;
+        }
+        
+        .line { width: 25%; height: 100%; border-right: 1px solid #1a1a1a; position: relative; }
+        .line.active { background: linear-gradient(to top, rgba(0, 255, 136, 0.3), transparent); }
+
+        .tile {
+            position: absolute; width: 100%; height: 160px;
+            background: #ffffff; border: 1px solid #000; box-sizing: border-box;
+            border-radius: 4px;
+        }
+        .tile.hit { background: #00ff88 !important; opacity: 0; transition: 0.1s; }
+
+        .key-label {
+            position: absolute; bottom: 0; height: 60px; width: 100%;
+            display: flex; align-items: center; justify-content: center;
+            background: #000; font-size: 20px; color: #444; border-top: 1px solid #222;
+        }
+    </style>
+</head>
+<body>
+
+    <div id="score">0</div>
+
+    <div id="menu-screen">
+        <h2 style="color:#00ff88">MAGIC TILES</h2>
+        <div class="song-item" data-src="NTPV_-_NO_REPLY_80073844.mp3"><h3>NO REPLY</h3></div>
+        <div class="song-item" data-src="Leoseven, ARXF, PEDRINK9XL — ATENTO! 2 (www.lightaudio.ru) (1).mp3"><h3>ATENTO! 2</h3></div>
+        <div class="song-item" data-src="UdieNnx_-_ACIDO_III_80108877.mp3"><h3>ACIDO III</h3></div>
+        <div class="song-item" data-src="LENAR_-_Montagem_Miau_80245346.mp3"><h3>мяу мяу</h3></div>
+    </div>
+
+    <div id="game-container">
+        <div class="line" id="line-0"><div class="key-label">D</div></div>
+        <div class="line" id="line-1"><div class="key-label">F</div></div>
+        <div class="line" id="line-2"><div class="key-label">J</div></div>
+        <div class="line" id="line-3"><div class="key-label">K</div></div>
+    </div>
+
+    <audio id="bg-music"></audio>
+
+    <script>
+        const music = document.getElementById('bg-music');
+        const menuScreen = document.getElementById('menu-screen');
+        const gameContainer = document.getElementById('game-container');
+        const scoreElement = document.getElementById('score');
+        const lineElements = Array.from(document.getElementsByClassName('line'));
+        
+        let score = 0;
+        let speed = 9;
+        let gameActive = false;
+        let tiles = [];
+        const KEY_MAP = { 'd': 0, 'f': 1, 'j': 2, 'k': 3, 'в': 0, 'а': 1, 'о': 2, 'л': 3 };
+
+        document.querySelectorAll('.song-item').forEach(item => {
+            item.addEventListener('click', () => {
+                music.src = item.getAttribute('data-src');
+                startGame();
+            });
+        });
+
+        function startGame() {
+            menuScreen.style.display = 'none';
+            gameContainer.style.display = 'flex';
+            gameActive = true;
+            music.play();
+            gameLoop();
+            spawnRhythm(); // Запускаем ритмичный спавн
+        }
+
+        // РИТМ-ДВИЖОК: Создает плитки очередями, имитируя бит
+        function spawnRhythm() {
+            if (!gameActive) return;
+
+            // Выбираем случайный паттерн (одиночный удар, двойной или быстрая очередь)
+            let rand = Math.random();
+            let delay = 600;
+
+            if (rand > 0.8) {
+                // Быстрая очередь (триплет)
+                createTile();
+                setTimeout(createTile, 200);
+                setTimeout(createTile, 400);
+                delay = 1000;
+            } else if (rand > 0.5) {
+                // Двойной удар
+                createTile();
+                setTimeout(createTile, 300);
+                delay = 800;
+            } else {
+                // Одиночный удар
+                createTile();
+                delay = 500;
+            }
+
+            // Ускоряем темп в зависимости от счета
+            let finalDelay = Math.max(300, delay - (score * 2));
+            setTimeout(spawnRhythm, finalDelay);
+        }
+
+        function createTile() {
+            const lineIndex = Math.floor(Math.random() * 4);
+            const tileEl = document.createElement('div');
+            tileEl.className = 'tile';
+            tileEl.style.top = '-170px';
+            lineElements[lineIndex].appendChild(tileEl);
+            tiles.push({ el: tileEl, top: -170, line: lineIndex, clicked: false });
+        }
+
+        function handlePress(lineIdx) {
+            if (!gameActive) return;
+            lineElements[lineIdx].classList.add('active');
+            setTimeout(() => lineElements[lineIdx].classList.remove('active'), 100);
+
+            const h = gameContainer.clientHeight;
+            // Зона нажатия
+            const targetTile = tiles.find(t => 
+                t.line === lineIdx && !t.clicked && t.top > h*0.5 && t.top < h*0.9
+            );
+
+            if (targetTile) {
+                targetTile.clicked = true;
+                targetTile.el.classList.add('hit');
+                score++;
+                scoreElement.innerText = score;
+            } else {
+                gameOver("ПРОМАХ!");
+            }
+        }
+
+        function gameLoop() {
+            if (!gameActive) return;
+            const h = gameContainer.clientHeight;
+            for (let i = 0; i < tiles.length; i++) {
+                let t = tiles[i];
+                t.top += speed;
+                t.el.style.top = t.top + 'px';
+
+                // Если пропустил
+                if (t.top > h * 0.88 && !t.clicked) {
+                    gameOver("ПРОПУСТИЛ!");
+                    return;
+                }
+
+                // Удаление старых плиток
+                if (t.top > h) {
+                    t.el.remove();
+                    tiles.splice(i, 1);
+                    i--;
+                }
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        function gameOver(reason) {
+            gameActive = false;
+            music.pause();
+            alert(reason + "\nСЧЕТ: " + score);
+            location.reload();
+        }
+
+        window.addEventListener('keydown', (e) => {
+            const key = e.key.toLowerCase();
+            if (KEY_MAP.hasOwnProperty(key)) handlePress(KEY_MAP[key]);
+        });
+
+        lineElements.forEach((el, idx) => {
+            el.addEventListener('touchstart', (e) => { e.preventDefault(); handlePress(idx); });
+            el.addEventListener('mousedown', (e) => { if (e.button === 0) handlePress(idx); });
+        });
+    </script>
+</body>
+</html>
